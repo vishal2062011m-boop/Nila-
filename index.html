@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nila | AI Assistant</title>
+    
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --surface-color: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --accent-color: #6366f1; /* Nila Violet-Blue */
+            --user-msg-bg: #f1f5f9;
+            --ai-msg-bg: #ffffff;
+            --loader-bg: #f8fafc;
+            --modal-overlay: rgba(15, 23, 42, 0.4);
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+            --accent-color: #818cf8;
+            --user-msg-bg: #334155;
+            --ai-msg-bg: #1e293b;
+            --loader-bg: #0f172a;
+            --modal-overlay: rgba(0, 0, 0, 0.7);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100dvh; 
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.3s;
+        }
+
+        /* Initial Loader */
+        #loading {
+            position: fixed;
+            inset: 0;
+            background-color: var(--loader-bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            gap: 1rem;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border-color);
+            border-radius: 50%;
+            border-top-color: var(--accent-color);
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #app { display: none; flex-direction: column; flex-grow: 1; width: 100%; max-width: 800px; margin: 0 auto; }
+
+        header {
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-color);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; color: var(--accent-color); }
+
+        .icon-btn {
+            background: transparent; border: none; color: var(--text-secondary);
+            cursor: pointer; padding: 0.5rem; border-radius: 50%;
+            display: flex; align-items: center; transition: 0.2s;
+        }
+        .icon-btn:hover { background: var(--user-msg-bg); color: var(--accent-color); }
+
+        /* Chat Area */
+        main {
+            flex-grow: 1;
+            padding: 1rem 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .message { display: flex; flex-direction: column; max-width: 85%; animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .message.user { align-self: flex-end; }
+        .message.ai { align-self: flex-start; }
+
+        .message-label { font-size: 0.75rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+        .message.user .message-label { text-align: right; }
+
+        .message-content {
+            padding: 0.8rem 1.2rem;
+            border-radius: 1.25rem;
+            line-height: 1.6;
+            font-size: 1rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .message.user .message-content { background: var(--accent-color); color: white; border-bottom-right-radius: 0.2rem; }
+        .message.ai .message-content { background: var(--ai-msg-bg); border: 1px solid var(--border-color); border-bottom-left-radius: 0.2rem; }
+
+        /* Settings Modal */
+        #settings-modal {
+            position: fixed; inset: 0; background: var(--modal-overlay);
+            display: none; justify-content: center; align-items: center; z-index: 1000; padding: 1.5rem;
+        }
+        #settings-modal.active { display: flex; }
+
+        .modal {
+            background: var(--surface-color); padding: 2rem; border-radius: 1.5rem;
+            width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+        }
+
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; }
+
+        /* Toggle Switch */
+        .switch { position: relative; width: 48px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; inset: 0; background: #cbd5e1; cursor: pointer; border-radius: 24px; transition: 0.3s; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; transition: 0.3s; border-radius: 50%; }
+        input:checked + .slider { background: var(--accent-color); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* Input Area */
+        footer { padding: 1.5rem; background: var(--bg-color); position: sticky; bottom: 0; }
+        .input-box {
+            display: flex; align-items: flex-end; background: var(--surface-color);
+            border: 1px solid var(--border-color); border-radius: 1.5rem; padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+        }
+        textarea {
+            flex-grow: 1; border: none; background: transparent; font-family: inherit;
+            font-size: 1rem; color: var(--text-primary); resize: none; padding: 0.6rem 0; outline: none;
+        }
+        .send-btn {
+            background: var(--accent-color); color: white; border: none;
+            width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; margin-left: 0.5rem; transition: 0.2s;
+        }
+        .send-btn:disabled { background: var(--border-color); cursor: not-allowed; }
+
+        .danger-btn {
+            width: 100%; margin-top: 1.5rem; padding: 0.75rem; border-radius: 0.75rem;
+            border: 1px solid #ef4444; color: #ef4444; background: transparent; cursor: pointer; font-weight: 600;
+        }
+        .danger-btn:hover { background: #ef4444; color: white; }
+
+    </style>
+</head>
+<body>
+
+    <div id="loading">
+        <div class="spinner"></div>
+        <p style="font-weight: 600; color: var(--accent-color)">Nila is waking up...</p>
+    </div>
+
+    <div id="app">
+        <header>
+            <h1>nila</h1>
+            <button id="settings-btn" class="icon-btn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </button>
+        </header>
+
+        <main id="chat-container">
+            <div class="message ai" id="greeting">
+                <div class="message-label">Nila</div>
+                <div class="message-content">Hi there! I'm Nila. How can I help you today?</div>
+            </div>
+        </main>
+
+        <footer>
+            <div class="input-box">
+                <textarea id="chat-input" rows="1" placeholder="Type a message..."></textarea>
+                <button id="send-btn" class="send-btn" disabled>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <div id="settings-modal">
+        <div class="modal">
+            <h2 style="margin-bottom: 0.5rem;">Settings</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">Manage your Nila experience.</p>
+            
+            <div class="setting-row">
+                <span>Dark Mode</span>
+                <label class="switch">
+                    <input type="checkbox" id="theme-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <button id="clear-chat" class="danger-btn">Clear Conversations</button>
+            <button id="close-settings" class="icon-btn" style="width: 100%; margin-top: 1rem; border-radius: 0.75rem; border: 1px solid var(--border-color);">Close</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const state = {
+                theme: localStorage.getItem('nila_theme') || 'light'
+            };
+
+            const dom = {
+                loading: document.getElementById('loading'),
+                app: document.getElementById('app'),
+                container: document.getElementById('chat-container'),
+                input: document.getElementById('chat-input'),
+                send: document.getElementById('send-btn'),
+                settingsBtn: document.getElementById('settings-btn'),
+                modal: document.getElementById('settings-modal'),
+                closeModal: document.getElementById('close-settings'),
+                themeToggle: document.getElementById('theme-toggle'),
+                clearBtn: document.getElementById('clear-chat')
+            };
+
+            function init() {
+                applyTheme(state.theme === 'dark');
+                dom.themeToggle.checked = state.theme === 'dark';
+                
+                setTimeout(() => {
+                    dom.loading.style.display = 'none';
+                    dom.app.style.display = 'flex';
+                }, 800);
+            }
+
+            function applyTheme(isDark) {
+                document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+                localStorage.setItem('nila_theme', isDark ? 'dark' : 'light');
+            }
+
+            dom.settingsBtn.onclick = () => dom.modal.classList.add('active');
+            dom.closeModal.onclick = () => dom.modal.classList.remove('active');
+            dom.themeToggle.onchange = (e) => applyTheme(e.target.checked);
+            
+            dom.clearBtn.onclick = () => {
+                const greeting = document.getElementById('greeting').outerHTML;
+                dom.container.innerHTML = greeting;
+                dom.modal.classList.remove('active');
+            };
+
+            dom.input.oninput = function() {
+                this.style.height = 'auto';
+                this.style.height = this.scrollHeight + 'px';
+                dom.send.disabled = !this.value.trim();
+            };
+
+            function addMessage(text, sender) {
+                const name = sender === 'ai' ? 'Nila' : 'You';
+                const html = `
+                    <div class="message ${sender}">
+                        <div class="message-label">${name}</div>
+                        <div class="message-content">${text}</div>
+                    </div>
+                `;
+                dom.container.insertAdjacentHTML('beforeend', html);
+                dom.container.scrollTop = dom.container.scrollHeight;
+            }
+
+            dom.send.onclick = () => {
+                const val = dom.input.value.trim();
+                if(!val) return;
+                
+                addMessage(val, 'user');
+                dom.input.value = '';
+                dom.input.style.height = 'auto';
+                dom.send.disabled = true;
+
+                // Simple Nila Response Logic
+                setTimeout(() => {
+                    addMessage("I'm just a demo version of Nila right now. You can connect me to a real brain using an API later!", 'ai');
+                }, 1000);
+            };
+
+            // Enter key to send
+            dom.input.onkeydown = (e) => {
+                if(e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    dom.send.click();
+                }
+            };
+
+            init();
+        })();
+    </script>
+</body>
+  </html>
+  
